@@ -3,3 +3,4 @@ Cargo.lock
 config.toml
 
 config.alloy
+data-alloy/
