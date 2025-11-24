@@ -1,10 +1,14 @@
 use anyhow::Result;
 use futures_util::{SinkExt, StreamExt};
-use metrics::gauge;
+use metrics::{gauge, Gauge};
 use serde::Deserialize;
-use tokio_tungstenite::{connect_async, tungstenite::Message};
+use std::collections::HashMap;
+use std::time::{SystemTime, UNIX_EPOCH};
+use tokio::net::TcpStream;
+use tokio_native_tls::TlsConnector;
+use tokio_tungstenite::tungstenite::Message;
 
-const HYPERLIQUID_WS_URL: &str = "wss://api.hyperliquid.xyz/ws";
+const HOST: &str = "api.hyperliquid.xyz";
 
 pub struct HyperliquidCollector {
     coins: Vec<String>,
@@ -16,49 +20,50 @@ impl HyperliquidCollector {
     }
 
     pub async fn run(&self) -> Result<()> {
-        let (ws_stream, _) = connect_async(HYPERLIQUID_WS_URL).await?;
-        let (mut write, mut read) = ws_stream.split();
+        // Pre-cache gauges
+        let gauges: HashMap<String, (Gauge, Gauge, Gauge)> = self.coins.iter().map(|c| {
+            (c.clone(), (
+                gauge!("best_bid", "token" => c.clone(), "connector" => "hyperliquid"),
+                gauge!("best_ask", "token" => c.clone(), "connector" => "hyperliquid"),
+                gauge!("latency_ms", "token" => c.clone(), "connector" => "hyperliquid"),
+            ))
+        }).collect();
+
+        // Connect with TCP_NODELAY
+        let tcp = TcpStream::connect((HOST, 443)).await?;
+        tcp.set_nodelay(true)?;
+        let tls = TlsConnector::from(native_tls::TlsConnector::new()?).connect(HOST, tcp).await?;
+        let (ws, _) = tokio_tungstenite::client_async(format!("wss://{}/ws", HOST), tls).await?;
+        let (mut write, mut read) = ws.split();
 
         for coin in &self.coins {
-            write.send(Message::Text(
-                format!(r#"{{"method":"subscribe","subscription":{{"type":"bbo","coin":"{}"}}}}"#, coin)
-            )).await?;
+            write.send(Message::Text(format!(
+                r#"{{"method":"subscribe","subscription":{{"type":"bbo","coin":"{}"}}}}"#, coin
+            ))).await?;
         }
 
         while let Some(Ok(Message::Text(text))) = read.next().await {
-            if let Ok(data) = serde_json::from_str::<BboData>(&text) {
-                let latency = (std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_millis() as i64 - data.data.time as i64).abs() as f64;
+            let mut bytes = text.into_bytes();
+            let Ok(msg) = simd_json::from_slice::<BboMsg>(&mut bytes) else { continue };
+            let Some((bid_g, ask_g, lat_g)) = gauges.get(&msg.data.coin) else { continue };
 
-                let bid = data.data.bbo[0].as_ref().and_then(|l| l.px.parse::<f64>().ok()).unwrap_or(0.0);
-                let ask = data.data.bbo[1].as_ref().and_then(|l| l.px.parse::<f64>().ok()).unwrap_or(0.0);
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as i64;
+            let bid = msg.data.bbo[0].as_ref().and_then(|l| l.px.parse().ok()).unwrap_or(0.0);
+            let ask = msg.data.bbo[1].as_ref().and_then(|l| l.px.parse().ok()).unwrap_or(0.0);
 
-                gauge!("best_bid", "token" => data.data.coin.clone(), "connector" => "hyperliquid").set(bid);
-                gauge!("best_ask", "token" => data.data.coin.clone(), "connector" => "hyperliquid").set(ask);
-                gauge!("latency_ms", "token" => data.data.coin.clone(), "connector" => "hyperliquid").set(latency);
-
-                println!("HYP: {} {:.1}/{:.1} {:.1}ms", data.data.coin, bid, ask, latency);
-            }
+            bid_g.set(bid);
+            ask_g.set(ask);
+            lat_g.set((now - msg.data.time as i64).abs() as f64);
         }
         Ok(())
     }
 }
 
 #[derive(Deserialize)]
-struct BboData {
-    data: WsBbo,
-}
+struct BboMsg { data: Bbo }
 
 #[derive(Deserialize)]
-struct WsBbo {
-    coin: String,
-    time: u64,
-    bbo: [Option<WsLevel>; 2],
-}
+struct Bbo { coin: String, time: u64, bbo: [Option<Level>; 2] }
 
 #[derive(Deserialize)]
-struct WsLevel {
-    px: String,
-}
+struct Level { px: String }
