@@ -1,0 +1,9 @@
+[[tokens]]
+name = "BTC"
+hyperliquid_key = "BTC"
+binance_key = "BTCUSDT"
+
+[[tokens]]
+name = "ETH"
+hyperliquid_key = "ETH"
+binance_key = "ETHUSDT"

@@ -1,0 +1,18 @@
+prometheus.scrape "rustyarb" {
+  targets = [{
+    __address__ = "localhost:9090",
+  }]
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+  scrape_interval = "15s"
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = "https://prometheus-prod-XX-prod-us-central-0.grafana.net/api/prom/push"
+    basic_auth {
+      username = "YOUR_GRAFANA_CLOUD_USERNAME"
+      password = "YOUR_GRAFANA_CLOUD_API_KEY"
+    }
+  }
+}
+
