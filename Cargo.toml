@@ -9,9 +9,14 @@ futures-util = "0.3"
 metrics = "0.24"
 metrics-exporter-prometheus = "0.17"
 native-tls = "0.2"
+quanta = "0.12"
 serde = { version = "1.0", features = ["derive"] }
 simd-json = "0.14"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros"] }
 tokio-native-tls = "0.3"
 tokio-tungstenite = { version = "0.21", features = ["native-tls"] }
 toml = "0.8"
+
+[profile.release]
+lto = true
+codegen-units = 1

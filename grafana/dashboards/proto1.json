@@ -61,6 +61,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "best_bid{token=\"BTC\", connector=\"hyperliquid\"}",
+                        "interval": "10s",
                         "legendFormat": "Hyperliquid Bid"
                       },
                       "version": "v0"
@@ -80,6 +81,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "best_ask{token=\"BTC\", connector=\"hyperliquid\"}",
+                        "interval": "10s",
                         "legendFormat": "Hyperliquid Ask"
                       },
                       "version": "v0"
@@ -99,6 +101,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "best_bid{token=\"BTCUSDT\", connector=\"binance\"}",
+                        "interval": "10s",
                         "legendFormat": "Binance Bid"
                       },
                       "version": "v0"
@@ -118,6 +121,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "best_ask{token=\"BTCUSDT\", connector=\"binance\"}",
+                        "interval": "10s",
                         "legendFormat": "Binance Ask"
                       },
                       "version": "v0"
@@ -292,6 +296,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "latency_ms{token=\"BTC\", connector=\"hyperliquid\"}",
+                        "interval": "10s",
                         "legendFormat": "Hyperliquid"
                       },
                       "version": "v0"
@@ -311,6 +316,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "latency_ms{token=\"BTCUSDT\", connector=\"binance\"}",
+                        "interval": "10s",
                         "legendFormat": "Binance"
                       },
                       "version": "v0"
